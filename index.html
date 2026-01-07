@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>FAB 庫存管理系統 (LocalStorage 版)</title>
+    <style>
+      :root {
+        --primary-color: #2c3e50;
+        --accent-color: #3498db;
+        --success-color: #27ae60;
+        --danger-color: #e74c3c;
+      }
+
+      body {
+        font-family: "Segoe UI", "Microsoft JhengHei", sans-serif;
+        background-color: #f0f2f5;
+        margin: 0;
+        padding: 20px;
+      }
+
+      .container {
+        max-width: 1000px;
+        margin: auto;
+        background: white;
+        padding: 25px;
+        border-radius: 12px;
+        box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+      }
+
+      .header-flex {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        border-bottom: 2px solid var(--accent-color);
+        margin-bottom: 20px;
+      }
+
+      h2 {
+        color: var(--primary-color);
+        margin: 10px 0;
+      }
+
+      .storage-info {
+        font-size: 0.8rem;
+        color: #666;
+      }
+
+      .input-group {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+        gap: 15px;
+        margin-bottom: 20px;
+        background: #f9f9f9;
+        padding: 15px;
+        border-radius: 8px;
+        border-left: 5px solid var(--accent-color);
+      }
+
+      .input-field {
+        display: flex;
+        flex-direction: column;
+      }
+      label {
+        font-weight: bold;
+        font-size: 0.9rem;
+        margin-bottom: 5px;
+      }
+      input,
+      select {
+        padding: 8px;
+        border: 1px solid #ddd;
+        border-radius: 4px;
+      }
+
+      .btn-row {
+        margin-bottom: 20px;
+      }
+      button {
+        padding: 10px 20px;
+        border: none;
+        border-radius: 5px;
+        cursor: pointer;
+        font-weight: bold;
+        transition: 0.3s;
+      }
+
+      .btn-add {
+        background-color: var(--success-color);
+        color: white;
+      }
+      .btn-update {
+        background-color: var(--accent-color);
+        color: white;
+        display: none;
+      }
+      .btn-cancel {
+        background-color: #95a5a6;
+        color: white;
+        display: none;
+      }
+      .btn-clear-all {
+        background-color: #34495e;
+        color: white;
+        float: right;
+      }
+
+      table {
+        width: 100%;
+        border-collapse: collapse;
+      }
+      th,
+      td {
+        text-align: left;
+        padding: 12px;
+        border-bottom: 1px solid #eee;
+      }
+      th {
+        background-color: var(--primary-color);
+        color: white;
+      }
+
+      .status-badge {
+        padding: 4px 8px;
+        border-radius: 12px;
+        font-size: 0.85rem;
+        font-weight: bold;
+      }
+      .status-WIP {
+        background: #d1ecf1;
+        color: #0c5460;
+      }
+      .status-Hold {
+        background: #f8d7da;
+        color: #721c24;
+      }
+      .status-Finished {
+        background: #d4edda;
+        color: #155724;
+      }
+
+      .action-btn {
+        padding: 5px 10px;
+        margin-right: 5px;
+        font-size: 0.8rem;
+      }
+      .edit-btn {
+        background: #f39c12;
+        color: white;
+      }
+      .del-btn {
+        background: var(--danger-color);
+        color: white;
+      }
+
+      .no-data {
+        text-align: center;
+        padding: 20px;
+        color: #999;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <div class="header-flex">
+        <h2>FAB 庫存管理系統</h2>
+        <span class="storage-info">💾 資料已啟用本地自動儲存</span>
+      </div>
+
+      <div class="input-group">
+        <input type="hidden" id="editIndex" />
+        <div class="input-field">
+          <label>Lot ID</label>
+          <input type="text" id="lotId" placeholder="L-xxxxxx" />
+        </div>
+        <div class="input-field">
+          <label>Product</label>
+          <input type="text" id="product" placeholder="晶圓型號" />
+        </div>
+        <div class="input-field">
+          <label>Qty (晶圓數)</label>
+          <input type="number" id="qty" placeholder="25" />
+        </div>
+        <div class="input-field">
+          <label>Status</label>
+          <select id="status">
+            <option value="WIP">WIP (生產中)</option>
+            <option value="Hold">Hold (暫扣)</option>
+            <option value="Finished">Finished (完工)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="btn-row">
+        <button id="addBtn" class="btn-add" onclick="addLot()">
+          新增批次 (Create)
+        </button>
+        <button id="updateBtn" class="btn-update" onclick="updateLot()">
+          更新存檔 (Update)
+        </button>
+        <button id="cancelBtn" class="btn-cancel" onclick="resetForm()">
+          取消編輯
+        </button>
+        <button class="btn-clear-all" onclick="clearAllData()">
+          清空所有資料
+        </button>
+      </div>
+
+      <table id="lotTable">
+        <thead>
+          <tr>
+            <th>Lot ID</th>
+            <th>產品</th>
+            <th>數量</th>
+            <th>狀態</th>
+            <th>最後操作時間</th>
+            <th>操作</th>
+          </tr>
+        </thead>
+        <tbody id="lotList"></tbody>
+      </table>
+      <div id="noDataMsg" class="no-data" style="display: none">
+        目前暫無庫存資料
+      </div>
+    </div>
+
+    <script>
+      // 關鍵：從 localStorage 初始化資料，若無資料則為空陣列
+      let inventory = JSON.parse(localStorage.getItem("fab_inventory")) || [];
+
+      const lotIdInput = document.getElementById("lotId");
+      const productInput = document.getElementById("product");
+      const qtyInput = document.getElementById("qty");
+      const statusInput = document.getElementById("status");
+      const editIndexInput = document.getElementById("editIndex");
+      const addBtn = document.getElementById("addBtn");
+      const updateBtn = document.getElementById("updateBtn");
+      const cancelBtn = document.getElementById("cancelBtn");
+
+      // 儲存資料到 localStorage
+      function saveData() {
+        localStorage.setItem("fab_inventory", JSON.stringify(inventory));
+      }
+
+      function renderTable() {
+        const lotList = document.getElementById("lotList");
+        const noDataMsg = document.getElementById("noDataMsg");
+        lotList.innerHTML = "";
+
+        if (inventory.length === 0) {
+          noDataMsg.style.display = "block";
+        } else {
+          noDataMsg.style.display = "none";
+          inventory.forEach((item, index) => {
+            lotList.innerHTML += `
+                    <tr>
+                        <td><strong>${item.lotId}</strong></td>
+                        <td>${item.product}</td>
+                        <td>${item.qty}</td>
+                        <td><span class="status-badge status-${item.status}">${item.status}</span></td>
+                        <td style="font-size: 0.8rem; color: #888;">${item.timestamp}</td>
+                        <td>
+                            <button class="action-btn edit-btn" onclick="editLot(${index})">修改</button>
+                            <button class="action-btn del-btn" onclick="deleteLot(${index})">刪除</button>
+                        </td>
+                    </tr>
+                `;
+          });
+        }
+      }
+
+      function addLot() {
+        if (!lotIdInput.value || !productInput.value) {
+          alert("請填寫 Lot ID 與產品名稱");
+          return;
+        }
+
+        const newLot = {
+          lotId: lotIdInput.value,
+          product: productInput.value,
+          qty: qtyInput.value || 0,
+          status: statusInput.value,
+          timestamp: new Date().toLocaleString(), // 加入時間戳記
+        };
+
+        inventory.push(newLot);
+        saveData(); // 儲存
+        resetForm();
+        renderTable();
+      }
+
+      function editLot(index) {
+        const item = inventory[index];
+        lotIdInput.value = item.lotId;
+        productInput.value = item.product;
+        qtyInput.value = item.qty;
+        statusInput.value = item.status;
+        editIndexInput.value = index;
+
+        addBtn.style.display = "none";
+        updateBtn.style.display = "inline-block";
+        cancelBtn.style.display = "inline-block";
+      }
+
+      function updateLot() {
+        const index = editIndexInput.value;
+        inventory[index] = {
+          lotId: lotIdInput.value,
+          product: productInput.value,
+          qty: qtyInput.value,
+          status: statusInput.value,
+          timestamp: new Date().toLocaleString() + " (已修改)",
+        };
+        saveData(); // 儲存
+        resetForm();
+        renderTable();
+      }
+
+      function deleteLot(index) {
+        if (confirm(`確定要報廢/刪除 Lot: ${inventory[index].lotId} 嗎？`)) {
+          inventory.splice(index, 1);
+          saveData(); // 儲存
+          renderTable();
+        }
+      }
+
+      function clearAllData() {
+        if (confirm("警告：這將清空所有本地快取資料，確定嗎？")) {
+          inventory = [];
+          localStorage.removeItem("fab_inventory");
+          renderTable();
+        }
+      }
+
+      function resetForm() {
+        lotIdInput.value = "";
+        productInput.value = "";
+        qtyInput.value = "";
+        statusInput.value = "WIP";
+        editIndexInput.value = "";
+        addBtn.style.display = "inline-block";
+        updateBtn.style.display = "none";
+        cancelBtn.style.display = "none";
+      }
+
+      // 初始載入渲染
+      renderTable();
+    </script>
+  </body>
+</html>
